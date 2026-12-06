@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Database\ForeignKeyConstraintViolationException;
 use Illuminate\View\View;
 
 class ProductController extends Controller
@@ -52,7 +53,11 @@ class ProductController extends Controller
     public function destroy(Product $product): RedirectResponse
     {
         $name = $product->name;
-        $product->delete();
+        try {
+            $product->delete();
+        } catch (ForeignKeyConstraintViolationException) {
+            return back()->withErrors(['product' => 'Sản phẩm đã có giao dịch. Hãy chuyển sang trạng thái ngừng kinh doanh.']);
+        }
 
         return redirect()->route('products.index')->with('success', "Đã xóa sản phẩm {$name}.");
     }
@@ -66,6 +71,8 @@ class ProductController extends Controller
             'brand' => ['nullable', 'string', 'max:100'],
             'color' => ['nullable', 'string', 'max:100'],
             'storage' => ['nullable', 'string', 'max:100'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'image_url' => ['nullable', 'url:https', 'max:2048'],
             'sale_price' => ['required', 'numeric', 'min:0'],
             'stock_quantity' => ['required', 'integer', 'min:0'],
             'status' => ['required', 'string', 'max:50'],

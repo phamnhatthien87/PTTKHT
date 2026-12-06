@@ -14,13 +14,46 @@ class ReportController extends Controller
     {
         $filters = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date', 'after_or_equal:from']]);
         $invoices = Invoice::where('status', 'Hoàn tất')->when($filters['from'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '>=', $date))->when($filters['to'] ?? null, fn ($query, $date) => $query->whereDate('created_at', '<=', $date))->latest()->get();
-        return view('reports.revenue', ['invoices' => $invoices, 'total' => $invoices->sum('total_amount')]);
+        $dates = $invoices->groupBy(fn (Invoice $invoice) => $invoice->created_at->toDateString());
+        $period = $dates->count() > 31 ? 'tháng' : 'ngày';
+        $revenueChart = ($period === 'tháng'
+            ? $invoices->groupBy(fn (Invoice $invoice) => $invoice->created_at->format('Y-m'))
+            : $dates
+        )->sortKeys()->map(fn ($rows) => $rows->sum('total_amount'));
+
+        return view('reports.revenue', [
+            'invoices' => $invoices,
+            'total' => $invoices->sum('total_amount'),
+            'revenueChart' => $revenueChart,
+            'period' => $period,
+        ]);
     }
 
     public function stock(Request $request): View
     {
-        $products = Product::query()->when($request->filled('category'), fn ($query) => $query->where('category', $request->string('category')))->when($request->filled('brand'), fn ($query) => $query->where('brand', $request->string('brand')))->orderBy('name')->get();
-        $bestSellers = DB::table('invoice_items')->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id')->join('products', 'products.id', '=', 'invoice_items.product_id')->where('invoices.status', 'Hoàn tất')->select('products.name', DB::raw('SUM(invoice_items.quantity) as sold'))->groupBy('products.id', 'products.name')->orderByDesc('sold')->limit(10)->get();
-        return view('reports.stock', compact('products', 'bestSellers'));
+        $filters = $request->validate(['category' => ['nullable', 'string', 'max:100'], 'brand' => ['nullable', 'string', 'max:100']]);
+        $products = Product::query()
+            ->when($filters['category'] ?? null, fn ($query, $category) => $query->where('category', $category))
+            ->when($filters['brand'] ?? null, fn ($query, $brand) => $query->where('brand', $brand))
+            ->orderBy('name')->get();
+        $bestSellers = DB::table('invoice_items')
+            ->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id')
+            ->join('products', 'products.id', '=', 'invoice_items.product_id')
+            ->where('invoices.status', 'Hoàn tất')
+            ->whereIntegerInRaw('products.id', $products->modelKeys())
+            ->select('products.id', 'products.name', 'products.code')
+            ->selectRaw('SUM(invoice_items.quantity) as sold')
+            ->groupBy('products.id', 'products.name', 'products.code')
+            ->orderByDesc('sold')->orderBy('products.name')->limit(10)->get();
+        $stockChart = $products->groupBy(fn (Product $product) => $product->brand ?: 'Chưa phân loại')
+            ->map(fn ($group) => $group->sum('stock_quantity'))->sortDesc();
+
+        return view('reports.stock', [
+            'products' => $products,
+            'stockChart' => $stockChart,
+            'bestSellersChart' => $bestSellers->mapWithKeys(fn ($item) => [$item->name.' · '.$item->code => $item->sold]),
+            'brands' => Product::whereNotNull('brand')->distinct()->orderBy('brand')->pluck('brand')->filter(),
+            'categories' => Product::whereNotNull('category')->distinct()->orderBy('category')->pluck('category')->filter(),
+        ]);
     }
 }

@@ -1,2 +1,41 @@
 @extends('layouts.app', ['title' => 'Bảo hành & đổi trả', 'heading' => 'Bảo hành & đổi trả'])
-@section('content')<div class="page-intro"><div><p class="eyebrow">CHĂM SÓC KHÁCH HÀNG</p><h2>Tiếp nhận bảo hành hoặc đổi trả</h2></div></div><div class="content-grid"><section class="panel"><h3>Tiếp nhận bảo hành</h3><form class="stack-form" method="POST" action="{{ route('warranties.store') }}">@csrf<label>Hóa đơn<select name="invoice_id" required><option value="">Chọn hóa đơn đã thanh toán</option>@foreach($invoices as $invoice)<option value="{{ $invoice->id }}">{{ $invoice->code }}</option>@endforeach</select></label><label>Sản phẩm<select name="product_id" required>@foreach($products as $product)<option value="{{ $product->id }}">{{ $product->name }}</option>@endforeach</select></label><label>IMEI<input name="imei"></label><label>Lý do<textarea name="reason" required></textarea></label><button class="primary-button">Lập phiếu bảo hành</button></form></section><section class="panel"><h3>Tiếp nhận đổi trả</h3><form class="stack-form" method="POST" action="{{ route('returns.store') }}">@csrf<label>Hóa đơn<select name="invoice_id" required><option value="">Chọn hóa đơn đã thanh toán</option>@foreach($invoices as $invoice)<option value="{{ $invoice->id }}">{{ $invoice->code }}</option>@endforeach</select></label><label>Sản phẩm<select name="product_id" required>@foreach($products as $product)<option value="{{ $product->id }}">{{ $product->name }}</option>@endforeach</select></label><label>Phương án<select name="type"><option>Đổi hàng</option><option>Hoàn tiền</option></select></label><label>Lý do<textarea name="reason" required></textarea></label><button class="primary-button">Ghi nhận đổi trả</button></form></section></div><section class="panel spaced"><h3>Phiếu bảo hành</h3><div class="table-wrap"><table><thead><tr><th>Mã phiếu</th><th>Sản phẩm</th><th>IMEI</th><th>Thời hạn</th><th>Lý do</th><th>Trạng thái</th><th>Cập nhật</th></tr></thead><tbody>@forelse($warranties as $warranty)<tr><td>{{ $warranty->code }}</td><td>{{ $warranty->product->name }}</td><td>{{ $warranty->imei }}</td><td>{{ $warranty->started_at }} – {{ $warranty->ended_at }}</td><td>{{ $warranty->reason }}</td><td>{{ $warranty->status }}</td><td><form class="inline-form compact" method="POST" action="{{ route('warranties.update', $warranty) }}">@csrf @method('PATCH')<select name="status"><option>Tiếp nhận</option><option>Đang xử lý</option><option>Hoàn thành</option><option>Từ chối</option></select><button class="secondary-button">Lưu</button></form></td></tr>@empty<tr><td colspan="7">Chưa có phiếu.</td></tr>@endforelse</tbody></table></div></section><section class="panel spaced"><h3>Lịch sử đổi trả</h3><div class="table-wrap"><table><thead><tr><th>Mã</th><th>Sản phẩm</th><th>Phương án</th><th>Hoàn tiền</th><th>Lý do</th><th>Trạng thái</th></tr></thead><tbody>@forelse($returns as $return)<tr><td>{{ $return->code }}</td><td>{{ $return->product->name }}</td><td>{{ $return->type }}</td><td>{{ number_format($return->refund_amount, 0, ',', '.') }} ₫</td><td>{{ $return->reason }}</td><td>{{ $return->status }}</td></tr>@empty<tr><td colspan="6">Chưa có yêu cầu.</td></tr>@endforelse</tbody></table></div></section>@endsection
+@section('content')
+<div class="page-intro"><h2>Tiếp nhận bảo hành hoặc đổi trả</h2></div>
+<section class="panel">
+    <h3>Tìm hóa đơn đã thanh toán</h3>
+    <form class="inline-form intake-lookup" method="GET" action="{{ route('after-sales.index') }}">
+        <label for="invoice-lookup">Mã hóa đơn hoặc IMEI
+            <input id="invoice-lookup" type="search" name="lookup" value="{{ $lookup }}" maxlength="50"
+                placeholder="Nhập mã hóa đơn hoặc IMEI 15 chữ số" autocomplete="off" required>
+        </label>
+        <button class="primary-button">Tìm hóa đơn</button>
+    </form>
+    @if ($invoice)
+        @php($contact = $invoice->billing_contact)
+        <dl class="intake-result">
+            <div><dt>Mã hóa đơn</dt><dd><a href="{{ route('invoices.show', $invoice) }}">{{ $invoice->code }}</a></dd></div>
+            <div><dt>Khách hàng</dt><dd>{{ $contact['name'] ?? $invoice->customer?->name ?? 'Khách lẻ' }}</dd></div>
+            <div><dt>Số điện thoại</dt><dd>{{ $contact['phone'] ?? $invoice->customer?->phone ?? '—' }}</dd></div>
+            <div><dt>Thời gian lập</dt><dd>{{ $invoice->created_at->format('d/m/Y H:i') }}</dd></div>
+        </dl>
+    @elseif ($lookup !== '')
+        <p role="status">Không tìm thấy hóa đơn đã thanh toán khớp với thông tin này.</p>
+    @endif
+</section>
+
+@if ($invoice)
+    @foreach ($invoice->items as $item)
+        @continue($matchedImei && ! in_array($matchedImei, $item->imeis ?? [], true))
+        <section class="panel spaced">
+            <h3>{{ $item->product?->name }} × {{ $item->quantity }}</h3>
+            @if ($item->imeis)
+                <p>IMEI {{ $matchedImei ?? implode(', ', $item->imeis) }}</p>
+            @endif
+            <div class="content-grid intake-grid">
+                @include('after-sales.intake-form', ['returning' => false])
+                @include('after-sales.intake-form', ['returning' => true])
+            </div>
+        </section>
+    @endforeach
+@endif
+<section class="panel spaced"><h3>Phiếu bảo hành</h3><div class="table-wrap"><table><thead><tr><th>Mã phiếu</th><th>Sản phẩm</th><th>IMEI</th><th>Thời hạn</th><th>Lý do</th><th>Trạng thái</th><th>Cập nhật</th></tr></thead><tbody>@forelse($warranties as $warranty)<tr><td>{{ $warranty->code }}</td><td>{{ $warranty->product->name }}</td><td>{{ $warranty->imei }}</td><td>{{ $warranty->started_at }} – {{ $warranty->ended_at }}</td><td>{{ $warranty->reason }}</td><td>{{ $warranty->status }}</td><td><form class="inline-form compact" method="POST" action="{{ route('warranties.update', $warranty) }}">@csrf @method('PATCH')<select name="status"><option>Tiếp nhận</option><option>Đang xử lý</option><option>Hoàn thành</option><option>Từ chối</option></select><button class="secondary-button">Lưu</button></form></td></tr>@empty<tr><td colspan="7">Chưa có phiếu.</td></tr>@endforelse</tbody></table></div></section><section class="panel spaced"><h3>Lịch sử đổi trả</h3><div class="table-wrap"><table><thead><tr><th>Mã</th><th>Sản phẩm</th><th>IMEI</th><th>Phương án</th><th>Hoàn tiền</th><th>Lý do</th><th>Trạng thái</th></tr></thead><tbody>@forelse($returns as $return)<tr><td>{{ $return->code }}</td><td>{{ $return->product->name }}</td><td>{{ $return->imei ?? '—' }}</td><td>{{ $return->type }}</td><td>{{ number_format($return->refund_amount, 0, ',', '.') }} ₫</td><td>{{ $return->reason }}</td><td>{{ $return->status }}</td></tr>@empty<tr><td colspan="7">Chưa có yêu cầu.</td></tr>@endforelse</tbody></table></div></section>@endsection

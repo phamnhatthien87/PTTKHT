@@ -7,6 +7,7 @@ use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class InventoryController extends Controller
@@ -24,8 +25,7 @@ class InventoryController extends Controller
             $product = Product::lockForUpdate()->findOrFail($data['product_id']);
             $actual = (int) $data['actual_quantity'];
             $difference = $actual - $product->stock_quantity;
-            $check = InventoryCheck::create(['code' => 'KK'.now()->format('ymdHis').random_int(10, 99), 'product_id' => $product->id, 'created_by' => auth()->id(), 'system_quantity' => $product->stock_quantity, 'actual_quantity' => $actual, 'difference' => $difference, 'status' => $difference === 0 ? 'Hoàn tất' : 'Chờ phê duyệt', 'note' => $data['note'] ?? null]);
-            if ($difference === 0) { $check->update(['status' => 'Hoàn tất']); }
+            InventoryCheck::create(['code' => 'KK'.now()->format('ymdHis').random_int(10, 99), 'product_id' => $product->id, 'created_by' => auth()->id(), 'system_quantity' => $product->stock_quantity, 'actual_quantity' => $actual, 'difference' => $difference, 'status' => $difference === 0 ? 'Hoàn tất' : 'Chờ phê duyệt', 'note' => $data['note'] ?? null]);
         });
         return back()->with('success', 'Đã lưu biên bản kiểm kê. Chênh lệch cần được quản lý phê duyệt.');
     }
@@ -36,6 +36,9 @@ class InventoryController extends Controller
             $lockedCheck = InventoryCheck::lockForUpdate()->findOrFail($check->id);
             if ($lockedCheck->status !== 'Chờ phê duyệt') { return; }
             $product = Product::lockForUpdate()->findOrFail($lockedCheck->product_id);
+            if ($product->stock_quantity !== (int) $lockedCheck->system_quantity) {
+                throw ValidationException::withMessages(['stock' => 'Tồn kho đã thay đổi. Hãy kiểm kê lại trước khi phê duyệt.']);
+            }
             $product->update(['stock_quantity' => $lockedCheck->actual_quantity]);
             $lockedCheck->update(['status' => 'Đã phê duyệt']);
         });

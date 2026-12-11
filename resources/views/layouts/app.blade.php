@@ -7,38 +7,90 @@
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     <link rel="stylesheet" href="{{ asset('css/products.css') }}">
     <link rel="stylesheet" href="{{ asset('css/layout.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/admin.css') }}">
+    <script src="{{ asset('js/admin.js') }}" defer></script>
     @stack('head')
 </head>
-<body>
-<div class="app-shell">
-    <aside class="sidebar">
+<body class="admin-theme">
+<div class="app-shell" data-admin-shell>
+    <button class="admin-scrim" type="button" aria-label="Đóng menu" data-sidebar-close hidden></button>
+    <aside class="sidebar" id="admin-sidebar">
         <div class="sidebar-heading">
-            <a class="brand" href="{{ route('dashboard') }}"><span class="brand-mark">Q</span><span>QLBĐT</span></a>
-            <button class="secondary-button mobile-nav-toggle" type="button" aria-controls="management-nav" aria-expanded="false" hidden>Danh mục</button>
+            <a class="brand" href="{{ route('dashboard') }}"><span class="brand-mark">Q</span><span>QLBĐT<small>Quản lý cửa hàng</small></span></a>
+            <button class="admin-icon-button admin-sidebar-toggle" type="button" aria-controls="management-nav" aria-expanded="true" aria-label="Thu gọn menu" data-sidebar-toggle hidden>
+                @include('components.admin-icon', ['name' => 'panel'])
+            </button>
+            <button class="admin-icon-button admin-mobile-close" type="button" aria-label="Đóng menu" data-sidebar-close hidden>×</button>
         </div>
+        @php
+            $navigation = [
+                '' => [
+                    ['Tổng quan', 'dashboard', 'dashboard', ['dashboard']],
+                    ['Cửa hàng trực tuyến', 'shop.index', 'globe', ['shop.*']],
+                ],
+                'Quản lý cửa hàng' => [
+                    ['Sản phẩm', 'products.index', 'phone', ['products.*']],
+                    ['Danh mục & thương hiệu', 'catalog.index', 'layers', ['catalog.*', 'categories.*', 'brands.*']],
+                    ['Nhà cung cấp', 'suppliers.index', 'truck', ['suppliers.*']],
+                    ['Khách hàng', 'customers.index', 'users', ['customers.*']],
+                ],
+                'Kho & giao dịch' => [
+                    ['Nhập hàng', 'purchases.index', 'download', ['purchases.*']],
+                    ['Tồn kho', 'inventory.index', 'box', ['inventory.*']],
+                    ['Bán hàng', 'sales.index', 'bag', ['sales.*', 'invoices.*']],
+                    ['Bảo hành & đổi trả', 'after-sales.index', 'shield', ['after-sales.*', 'warranties.*', 'returns.*']],
+                ],
+                'Báo cáo' => [
+                    ['Doanh thu', 'reports.revenue', 'chart', ['reports.revenue']],
+                    ['Thống kê tồn kho', 'reports.stock', 'trend', ['reports.stock']],
+                ],
+            ];
+        @endphp
         <nav class="nav-list" id="management-nav" aria-label="Quản lý cửa hàng">
-            <a class="nav-item {{ request()->routeIs('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}">Tổng quan</a>
-            <a class="nav-item" href="{{ route('shop.index') }}">Cửa hàng trực tuyến</a>
-            <p class="nav-label">Quản lý cửa hàng</p>
-            <a class="nav-item {{ request()->routeIs('products.*') ? 'active' : '' }}" href="{{ route('products.index') }}">Sản phẩm</a>
-            <a class="nav-item {{ request()->routeIs('catalog.*', 'categories.*', 'brands.*') ? 'active' : '' }}" href="{{ route('catalog.index') }}">Danh mục & thương hiệu</a>
-            <a class="nav-item {{ request()->routeIs('suppliers.*') ? 'active' : '' }}" href="{{ route('suppliers.index') }}">Nhà cung cấp</a>
-            <a class="nav-item {{ request()->routeIs('customers.*') ? 'active' : '' }}" href="{{ route('customers.index') }}">Khách hàng</a>
-            <p class="nav-label">Kho & giao dịch</p>
-            <a class="nav-item {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}">Nhập hàng</a>
-            <a class="nav-item {{ request()->routeIs('inventory.*') ? 'active' : '' }}" href="{{ route('inventory.index') }}">Tồn kho</a>
-            <a class="nav-item {{ request()->routeIs('sales.*', 'invoices.*') ? 'active' : '' }}" href="{{ route('sales.index') }}">Bán hàng</a>
-            <a class="nav-item {{ request()->routeIs('after-sales.*', 'warranties.*', 'returns.*') ? 'active' : '' }}" href="{{ route('after-sales.index') }}">Bảo hành & đổi trả</a>
-            <p class="nav-label">Báo cáo</p>
-            <a class="nav-item {{ request()->routeIs('reports.revenue') ? 'active' : '' }}" href="{{ route('reports.revenue') }}">Doanh thu</a>
-            <a class="nav-item {{ request()->routeIs('reports.stock') ? 'active' : '' }}" href="{{ route('reports.stock') }}">Thống kê tồn kho</a>
+            @foreach ($navigation as $group => $links)
+                @if ($group !== '')
+                    <p class="nav-label">{{ $group }}</p>
+                @endif
+                @foreach ($links as [$label, $routeName, $icon, $patterns])
+                    @php($active = request()->routeIs(...$patterns))
+                    <a @class(['nav-item', 'active' => $active]) href="{{ route($routeName) }}" title="{{ $label }}" @if($active) aria-current="page" @endif>
+                        @include('components.admin-icon', ['name' => $icon])
+                        <span class="admin-nav-text">{{ $label }}</span>
+                        @if ($routeName === 'shop.index')
+                            <span class="admin-nav-dot" aria-hidden="true"></span>
+                        @elseif (isset($sidebarCounts[$routeName]) && ($routeName !== 'inventory.index' || $sidebarCounts[$routeName] > 0))
+                            <span @class(['admin-nav-count', 'admin-nav-count-alert' => $routeName === 'inventory.index'])>
+                                {{ $sidebarCounts[$routeName] }}<span class="admin-sr-only">{{ $routeName === 'inventory.index' ? ' sản phẩm sắp hết' : ' sản phẩm đang kinh doanh' }}</span>
+                            </span>
+                        @endif
+                    </a>
+                @endforeach
+            @endforeach
         </nav>
-        <div class="sidebar-foot">Hệ thống quản lý cửa hàng<br><small>Phiên bản 1.0</small></div>
+        <div class="sidebar-foot">
+            <a class="admin-store-card" href="{{ route('shop.index') }}">
+                <span class="admin-store-icon">@include('components.admin-icon', ['name' => 'store'])</span>
+                <span><strong>Cửa hàng QLBĐT</strong><small>Mở cửa hàng trực tuyến</small></span>
+            </a>
+        </div>
     </aside>
     <main class="main-content">
         <header class="topbar">
-            <div><p class="eyebrow">HỆ THỐNG QUẢN LÝ</p><h1>{{ $heading ?? 'Tổng quan' }}</h1></div>
-            <div class="topbar-user"><div class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div><div><strong>{{ auth()->user()->name }}</strong><small>Quản trị viên</small></div><form method="POST" action="{{ route('logout') }}">@csrf<button class="logout" type="submit">Đăng xuất</button></form></div>
+            <div class="admin-topbar-title">
+                <button class="admin-icon-button admin-mobile-toggle" type="button" aria-controls="admin-sidebar" aria-expanded="false" data-sidebar-open hidden>Menu</button>
+                <div><p class="eyebrow">HỆ THỐNG QUẢN LÝ</p><h1>{{ $heading ?? 'Tổng quan' }}</h1></div>
+            </div>
+            <div class="admin-topbar-actions">
+                <form class="admin-search" action="{{ route('products.index') }}" method="GET" role="search" data-search-fallback>
+                    <input type="search" name="search" placeholder="Tìm sản phẩm…" aria-label="Tìm sản phẩm" required>
+                    <button class="secondary-button">Tìm</button>
+                </form>
+                <button type="button" class="admin-search-trigger" data-search-open hidden>
+                    @include('components.admin-icon', ['name' => 'search'])
+                    <span>Tìm nhanh sản phẩm, mã hóa đơn, IMEI…</span><kbd>Ctrl K</kbd>
+                </button>
+                <div class="topbar-user"><div class="avatar">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</div><div><strong>{{ auth()->user()->name }}</strong><small>Quản trị viên</small></div><form method="POST" action="{{ route('logout') }}">@csrf<button class="logout" type="submit">Đăng xuất</button></form></div>
+            </div>
         </header>
         @if(session('success'))<div class="alert success" role="status">{{ session('success') }}</div>@endif
         @if ($errors->any())
@@ -51,12 +103,20 @@
         @yield('content')
     </main>
 </div>
-<script>
-    const menuToggle = document.querySelector('.mobile-nav-toggle');
-    menuToggle.hidden = false;
-    menuToggle.addEventListener('click', () => {
-        menuToggle.setAttribute('aria-expanded', String(menuToggle.getAttribute('aria-expanded') === 'false'));
-    });
-</script>
+<dialog class="admin-command" id="admin-search-dialog" aria-labelledby="admin-search-title">
+    <div class="admin-command-heading">
+        <h2 id="admin-search-title">Tìm nhanh</h2>
+        <form method="dialog"><button class="admin-icon-button" aria-label="Đóng tìm kiếm">×</button></form>
+    </div>
+    <form class="admin-command-form" action="{{ route('products.index') }}" method="GET" role="search">
+        <label for="admin-command-query">Tên sản phẩm, mã hóa đơn hoặc IMEI</label>
+        <input type="search" id="admin-command-query" name="search" autocomplete="off" maxlength="100" required autofocus>
+        <div class="admin-command-actions">
+            <button class="secondary-button" formaction="{{ route('products.index') }}">Sản phẩm</button>
+            <button class="secondary-button" formaction="{{ route('sales.index') }}">Hóa đơn</button>
+            <button class="secondary-button" formaction="{{ route('after-sales.index') }}" data-imei-search>IMEI</button>
+        </div>
+    </form>
+</dialog>
 </body>
 </html>

@@ -17,9 +17,19 @@ use Illuminate\View\View;
 
 class SalesController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        return view('admin.sales.index', ['invoices' => Invoice::with(['items.product', 'customer'])->latest()->paginate(10), 'customers' => Customer::orderBy('name')->get(), 'products' => Product::where('status', 'Đang kinh doanh')->orderBy('name')->get()]);
+        $filters = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
+        $invoices = Invoice::with(['items.product', 'customer'])
+            ->when($filters['search'] ?? null, fn ($query, $code) => $query->whereLike('code', '%'.$code.'%'))
+            ->latest()->paginate(10)->withQueryString();
+
+        return view('admin.sales.index', [
+            'invoices' => $invoices,
+            'search' => $filters['search'] ?? '',
+            'customers' => Customer::orderBy('name')->get(),
+            'products' => Product::where('status', 'Đang kinh doanh')->orderBy('name')->get(),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse

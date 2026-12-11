@@ -3,6 +3,13 @@
         <h3 id="invoice-history-heading">Hóa đơn gần đây</h3>
         <span>{{ number_format($invoices->total(), 0, ',', '.') }} hóa đơn</span>
     </header>
+    <form class="search-form admin-invoice-search" method="GET" action="{{ route('sales.index') }}">
+        <input name="search" type="search" value="{{ $search }}" aria-label="Mã hóa đơn" placeholder="Tìm mã hóa đơn" maxlength="100">
+        <button class="secondary-button">Tìm</button>
+        @if ($search !== '')
+            <a class="secondary-button" href="{{ route('sales.index') }}">Bỏ lọc</a>
+        @endif
+    </form>
     <div class="table-wrap">
         <table>
             <thead>

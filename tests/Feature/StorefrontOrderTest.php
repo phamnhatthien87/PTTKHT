@@ -12,6 +12,50 @@ class StorefrontOrderTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_quick_checkout_preserves_the_cart_and_rejects_duplicate_submission(): void
+    {
+        $product = $this->createProduct();
+        $otherProduct = $product->replicate();
+        $otherProduct->code = 'DT-02';
+        $otherProduct->save();
+
+        $this->post(route('shop.cart.update', $otherProduct), ['quantity' => 1]);
+        $this->post(route('shop.buy-now', $product), ['quantity' => 2])
+            ->assertRedirect(route('shop.quick-checkout'));
+        $this->get(route('shop.quick-checkout'))->assertOk()->assertSee('buy_now_token');
+        $payload = [...$this->shippingDetails(), 'buy_now_token' => session('shop_buy_now_token')];
+        $this->post(route('shop.checkout'), $payload)
+            ->assertSessionHas('shop_cart', [$otherProduct->id => 1]);
+        $invoice = Invoice::sole();
+        $this->assertSame($product->id, $invoice->items()->sole()->product_id);
+        $this->assertSame(1, $product->fresh()->stock_quantity);
+        $this->assertSame(3, $otherProduct->fresh()->stock_quantity);
+        $this->get(route('shop.order', $invoice))->assertOk()->assertSee($invoice->code);
+        $this->post(route('shop.checkout'), $payload)->assertSessionHasErrors('cart');
+        $this->assertDatabaseCount('invoices', 1);
+        $this->flushSession();
+        $this->get(route('shop.order', $invoice))->assertNotFound();
+    }
+
+    public function test_catalog_pages_keep_filters_and_out_of_stock_products_cannot_be_bought(): void
+    {
+        $product = $this->createProduct();
+        for ($number = 2; $number <= 11; $number++) {
+            $item = $product->replicate();
+            $item->code = 'DT-'.$number;
+            $item->stock_quantity = $number === 11 ? 0 : 1;
+            $item->save();
+        }
+
+        $this->get(route('shop.index', ['in_stock' => 1, 'sort' => 'price-asc']))
+            ->assertOk()->assertSee('page=2')->assertSee('sort=price-asc')->assertSee('Mua ngay');
+        $soldOut = Product::where('code', 'DT-11')->sole();
+        $this->get(route('shop.index', ['in_stock' => 1, 'page' => 2]))
+            ->assertOk()->assertDontSee(route('shop.show', $soldOut));
+        $this->post(route('shop.buy-now', $soldOut), ['quantity' => 1])
+            ->assertSessionHasErrors('quantity');
+    }
+
     public function test_counter_invoice_uses_current_prices_and_charges_all_lines(): void
     {
         $phone = $this->createProduct();

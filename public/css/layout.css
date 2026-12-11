@@ -57,6 +57,9 @@
 .page-links a { background: #eef4ff; color: var(--primary); }
 .page-links span { color: var(--muted); }
 .shop-grid > *, .shop-filter > *, .shop-checkout > * { min-width: 0; }
+.phone-illustration { display: block; aspect-ratio: 1; background: white url('../images/phone-catalog.png') no-repeat; background-size: 400% 300%; }
+.product-list-name { display: flex; gap: 10px; align-items: center; }
+.product-list-image { width: 44px; height: 44px; flex: 0 0 44px; object-fit: contain; border-radius: 5px; }
 .directory-edit { max-width: 660px; }
 .catalog-entry { position: relative; }
 .catalog-entry details { min-width: 0; flex: 1; }

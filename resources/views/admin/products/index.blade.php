@@ -1,0 +1,10 @@
+@extends('layouts.app', ['title' => 'Sản phẩm - QLBĐT', 'heading' => 'Quản lý sản phẩm'])
+@section('content')
+<div class="page-intro"><div><p class="eyebrow">DANH MỤC HÀNG HÓA</p><h2>Danh sách sản phẩm</h2><p class="muted">Quản lý thông tin, giá bán và số lượng tồn kho.</p></div><a class="primary-button" href="{{ route('products.create') }}">+ Thêm sản phẩm</a></div>
+<section class="panel table-panel"><div class="toolbar"><form method="GET" action="{{ route('products.index') }}" class="search-form"><input type="search" name="search" value="{{ $search }}" placeholder="Tìm theo mã, tên hoặc thương hiệu"><button class="secondary-button" type="submit">Tìm kiếm</button></form><span class="result-count">{{ $products->total() }} sản phẩm</span></div>
+@if($products->isEmpty())<div class="empty-state"><div class="empty-icon">▣</div><strong>Chưa có sản phẩm</strong><p class="muted">Hãy thêm sản phẩm đầu tiên vào hệ thống.</p></div>@else
+<div class="table-wrap"><table><thead><tr><th>Mã sản phẩm</th><th>Tên sản phẩm</th><th>Danh mục</th><th>Thương hiệu</th><th>Giá bán</th><th>Tồn kho</th><th>Trạng thái</th><th></th></tr></thead><tbody>@foreach($products as $product)<tr><td><strong>{{ $product->code }}</strong></td><td><div class="product-list-name">
+    @include('components.product-image', ['imageClass' => 'product-list-image'])
+    <div>{{ $product->name }}<small class="sub-text">{{ $product->color }} {{ $product->storage }}</small></div>
+</div></td><td>{{ $product->category ?: '—' }}</td><td>{{ $product->brand ?: '—' }}</td><td>{{ number_format((float) $product->sale_price, 0, ',', '.') }} ₫</td><td><span class="stock {{ $product->stock_quantity <= 5 ? 'stock-low' : '' }}">{{ $product->stock_quantity }}</span></td><td><span class="status">{{ $product->status }}</span></td><td class="actions"><a href="{{ route('products.edit', $product) }}">Sửa</a><form method="POST" action="{{ route('products.destroy', $product) }}">@csrf @method('DELETE')<button type="submit">Xóa</button></form></td></tr>@endforeach</tbody></table></div><div class="pagination">{{ $products->links() }}</div>@endif</section>
+@endsection

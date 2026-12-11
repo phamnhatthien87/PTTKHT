@@ -1,2 +1,0 @@
-@extends('layouts.app', ['title' => 'Thêm sản phẩm - QLBĐT', 'heading' => 'Thêm sản phẩm'])
-@section('content')<div class="page-intro"><div><p class="eyebrow">DANH MỤC HÀNG HÓA</p><h2>Thêm sản phẩm mới</h2></div><a class="secondary-button" href="{{ route('products.index') }}">← Quay lại</a></div>@include('products.form', ['formAction' => route('products.store'), 'formMethod' => 'POST'])@endsection

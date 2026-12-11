@@ -1,21 +1,24 @@
 <?php
 
+use App\Http\Controllers\Admin\AfterSalesController;
+use App\Http\Controllers\Admin\CatalogController;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DirectoryController;
+use App\Http\Controllers\Admin\InventoryController;
+use App\Http\Controllers\Admin\ProductController;
+use App\Http\Controllers\Admin\PurchaseController;
+use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\SalesController;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\ProductController;
-use App\Http\Controllers\CatalogController;
-use App\Http\Controllers\DirectoryController;
-use App\Http\Controllers\PurchaseController;
-use App\Http\Controllers\InventoryController;
-use App\Http\Controllers\SalesController;
-use App\Http\Controllers\AfterSalesController;
-use App\Http\Controllers\ReportController;
 use App\Http\Controllers\StorefrontController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [StorefrontController::class, 'index'])->name('shop.index');
 Route::get('/cua-hang/{product}', [StorefrontController::class, 'show'])->name('shop.show');
 Route::get('/gio-hang', [StorefrontController::class, 'cart'])->name('shop.cart');
+Route::get('/mua-ngay', [StorefrontController::class, 'quickCheckout'])->name('shop.quick-checkout');
+Route::post('/mua-ngay/{product}', [StorefrontController::class, 'buyNow'])->name('shop.buy-now')->block();
+Route::get('/don-hang/{invoice}', [StorefrontController::class, 'order'])->name('shop.order');
 Route::post('/gio-hang/{product}', [StorefrontController::class, 'updateCart'])->whereNumber('product')->name('shop.cart.update')->block();
 Route::post('/dat-hang', [StorefrontController::class, 'checkout'])->middleware('throttle:10,1')->name('shop.checkout')->block();
 
